@@ -377,7 +377,7 @@ if not st.session_state["autenticado"]:
     with col_l2:
         with st.container(border=True):
             st.subheader("Entrar no Sistema")
-            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 1351162")
+            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 123456")
             senha_input = st.text_input("Senha", type="password")
             st.caption(f"💡 *Primeiro acesso? Utilize seu Nº de Polícia e a senha padrão `{SENHA_PADRAO_INICIAL}`.*")
 
