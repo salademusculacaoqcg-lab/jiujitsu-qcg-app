@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 from datetime import date
@@ -6,7 +7,7 @@ from supabase import create_client, Client
 
 st.set_page_config(
     page_title="Jiu-Jitsu QCG / PMMG",
-    page_icon="🥋",
+    page_icon="logo_qcg.jpeg" if os.path.exists("logo_qcg.jpeg") else "🥋",
     layout="wide"
 )
 
@@ -21,6 +22,7 @@ def obter_supabase() -> Client:
 supabase = obter_supabase()
 
 SENHA_PADRAO_INICIAL = "pmmg123"
+ARQUIVO_LOGO = "logo_qcg.jpeg"
 
 # --- TABELA DE PROGRESSÃO (AULAS POR GRAU + TOTAL DA FAIXA + CARÊNCIA IBJJF) ---
 REGRAS_GRADUACAO = {
@@ -363,14 +365,19 @@ def realizar_logout():
 # TELA 1: LOGIN
 # =========================================================
 if not st.session_state["autenticado"]:
-    st.markdown("<h2 style='text-align: center; color: #1f4e78;'>🥋 Programa Jiu-Jitsu Institucional (QCG / PMMG)</h2>", unsafe_allow_html=True)
+    if os.path.exists(ARQUIVO_LOGO):
+        col_img1, col_img2, col_img3 = st.columns([1.4, 1, 1.4])
+        with col_img2:
+            st.image(ARQUIVO_LOGO, use_container_width=True)
+
+    st.markdown("<h2 style='text-align: center; color: #1f4e78;'>Programa Jiu-Jitsu Institucional (QCG / PMMG)</h2>", unsafe_allow_html=True)
     st.markdown("<p style='text-align: center; color: #555;'>Sistema Integrado de Instrução, Frequência e Graduação</p>", unsafe_allow_html=True)
 
     col_l1, col_l2, col_l3 = st.columns([1, 1.4, 1])
     with col_l2:
         with st.container(border=True):
             st.subheader("Entrar no Sistema")
-            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 123456")
+            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 1351162")
             senha_input = st.text_input("Senha", type="password")
             st.caption(f"💡 *Primeiro acesso? Utilize seu Nº de Polícia e a senha padrão `{SENHA_PADRAO_INICIAL}`.*")
 
@@ -453,6 +460,9 @@ else:
     mapa_membros = {m["id"]: m for m in membros_lista}
     pendentes_ext = [t for t in treinos_ext_lista if t.get("status") == "PENDENTE"]
 
+    if os.path.exists(ARQUIVO_LOGO):
+        st.sidebar.image(ARQUIVO_LOGO, use_container_width=True)
+
     st.sidebar.markdown(f"### 🥋 {u['posto_graduacao']} {u['nome_completo']}")
     st.sidebar.caption(f"Perfil: **{u['perfil']}** | {u.get('faixa', 'Faixa Branca')} ({u.get('grau', 0)}º grau)")
 
@@ -498,7 +508,6 @@ else:
         eh_gestor = u["perfil"] in ["Administrador", "Instrutor"]
 
         if eh_gestor:
-            # PAINEL DE HOMOLOGAÇÃO DE TREINOS EXTERNOS (QUANDO HOUVER PENDÊNCIAS)
             if pendentes_ext:
                 with st.expander(f"⏳ Solicitações de Treinos Externos Pendentes ({len(pendentes_ext)})", expanded=True):
                     st.caption("Treinos aprovados somam diretamente no contador de graduação do militar sem alterar o ranking de assiduidade do QCG.")
@@ -861,7 +870,6 @@ else:
                             if not local_ext.strip():
                                 st.error("Informe o nome da academia ou local onde treinou.")
                             else:
-                                # Se o próprio usuário já é Instrutor ou Admin, já grava aprovado; se Praticante, entra como PENDENTE
                                 status_ini = "APROVADO" if u["perfil"] in ["Instrutor", "Administrador"] else "PENDENTE"
                                 aprovador_ini = f"{u['posto_graduacao']} {u['nome_completo']}" if status_ini == "APROVADO" else None
 
@@ -880,7 +888,6 @@ else:
                                     st.success("Solicitação enviada! Aguardando aprovação do instrutor.")
                                 st.rerun()
 
-            # Lista de treinos externos do militar selecionado
             ext_membro = [t for t in treinos_ext_lista if t.get("membro_id") == dados_m["id"]]
             if ext_membro:
                 st.subheader("🌐 Treinos em Outras Academias")
