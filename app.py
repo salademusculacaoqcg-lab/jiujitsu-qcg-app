@@ -382,7 +382,7 @@ if not st.session_state["autenticado"]:
     with col_l2:
         with st.container(border=True):
             st.subheader("Entrar no Sistema")
-            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 123456")
+            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 1234567")
             senha_input = st.text_input("Senha", type="password")
             st.caption(f"💡 *Primeiro acesso? Utilize seu Nº de Polícia e a senha padrão `{SENHA_PADRAO_INICIAL}`.*")
 
@@ -513,6 +513,18 @@ else:
         eh_gestor = u["perfil"] in ["Administrador", "Instrutor"]
 
         if eh_gestor:
+            # Lista de instrutores habilitados (priorizando perfil Instrutor no topo da lista)
+            lista_instrutores_aptos = [
+                f"{m['posto_graduacao']} {m['nome_completo']}"
+                for m in sorted(
+                    membros_lista,
+                    key=lambda x: (0 if x.get("perfil") == "Instrutor" else 1, x.get("nome_completo", ""))
+                )
+                if m.get("ativo", True) and m.get("perfil") in ["Instrutor", "Administrador"]
+            ]
+            if not lista_instrutores_aptos:
+                lista_instrutores_aptos = [f"{u['posto_graduacao']} {u['nome_completo']}"]
+
             if pendentes_ext:
                 with st.expander(f"⏳ Solicitações de Treinos Externos Pendentes ({len(pendentes_ext)})", expanded=True):
                     st.caption("Treinos aprovados somam diretamente no contador de graduação do militar sem alterar o ranking de assiduidade do QCG.")
@@ -553,12 +565,12 @@ else:
                         horario_aula = c2.selectbox("Horário Padrão", HORARIOS_PADRAO, index=0)
                         horario_custom = st.text_input(
                             "Se escolheu 'Outro horário...', digite aqui:",
-                            placeholder="Ex: 12h00 às 13h15 ou 19h30 às 20h45"
+                            placeholder="Ex: 10h00 às 11h15 ou 19h30 às 20h45"
                         )
 
                         c3, c4 = st.columns(2)
                         local_aula = c3.text_input("Local", value="6º Andar - QCG")
-                        instrutor_aula = c4.text_input("Instrutor Responsável", value=f"{u['posto_graduacao']} {u['nome_completo']}")
+                        instrutor_aula = c4.selectbox("Instrutor Responsável", lista_instrutores_aptos, index=0)
 
                         tema_aula = st.text_input("Tema / Técnicas Previstas", placeholder="Ex: Passagem de guarda emborcando e estabilização")
 
@@ -590,21 +602,13 @@ else:
                         horario_retro = r2.selectbox("Horário Realizado", HORARIOS_PADRAO, index=0, key="hor_retro")
                         horario_retro_custom = st.text_input(
                             "Se escolheu 'Outro horário...', digite aqui:",
-                            placeholder="Ex: 12h00 às 13h15",
+                            placeholder="Ex: 10h00 às 11h15",
                             key="hor_retro_custom"
                         )
 
                         r3, r4 = st.columns(2)
                         local_retro = r3.text_input("Local", value="6º Andar - QCG", key="loc_retro")
-                        instrutores_nomes = [
-                            f"{m['posto_graduacao']} {m['nome_completo']}"
-                            for m in membros_lista
-                            if m.get("perfil") in ["Instrutor", "Administrador"]
-                        ]
-                        inst_retro = r4.selectbox(
-                            "Instrutor que Ministrou",
-                            instrutores_nomes if instrutores_nomes else [f"{u['posto_graduacao']} {u['nome_completo']}"]
-                        )
+                        inst_retro = r4.selectbox("Instrutor que Ministrou", lista_instrutores_aptos, index=0, key="inst_retro")
 
                         tema_retro = st.text_input("Tema / Técnicas Ministradas", placeholder="Ex: Fundamentos de fuga de quadril e americana")
                         interc_retro = st.text_input("Intercorrências", value="Sem intercorrências")
@@ -971,8 +975,8 @@ else:
                     ["Coronel", "Tenente-Coronel", "Major", "Capitão", "1º Tenente", "2º Tenente",
                      "Subtenente", "1º Sargento", "2º Sargento", "3º Sargento", "Cabo", "Soldado", "Servidor Civil"]
                 )
-                np_novo = c2.text_input("Nº de Polícia (ou MASp)", placeholder="Ex: 1375278")
-                nome_novo = c3.text_input("Nome Completo", placeholder="Ex: ADRIANO LOPES CHAVES")
+                np_novo = c2.text_input("Nº de Polícia (ou MASp)", placeholder="Ex: 1234567")
+                nome_novo = c3.text_input("Nome Completo", placeholder="Ex: JOÃO DA SILVA")
 
                 c4, c5, c6, c7, c8 = st.columns([1.2, 1.1, 0.7, 1.1, 1.1])
                 secao_novo = c4.text_input("Seção / Unidade", placeholder="Ex: DRH-2 / QCG")
