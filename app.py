@@ -24,6 +24,12 @@ supabase = obter_supabase()
 SENHA_PADRAO_INICIAL = "pmmg123"
 ARQUIVO_LOGO = "logo_qcg.jpeg"
 
+HORARIOS_PADRAO = [
+    "07h00 às 08h15 (Sem TFM)",
+    "18h30 às 19h45",
+    "Outro horário..."
+]
+
 # --- TABELA DE PROGRESSÃO (AULAS POR GRAU + TOTAL DA FAIXA + CARÊNCIA IBJJF) ---
 REGRAS_GRADUACAO = {
     "Faixa Branca": {
@@ -214,7 +220,6 @@ def processar_estatisticas(membros, aulas, presencas, treinos_ext):
         data_a = pd.to_datetime(aula_obj["data_aula"]).date()
         presencas_por_membro.setdefault(mid, []).append(data_a)
 
-    # Treinos externos aprovados por membro
     externos_por_membro = {}
     for te in treinos_ext:
         if te.get("status") == "APROVADO":
@@ -377,7 +382,7 @@ if not st.session_state["autenticado"]:
     with col_l2:
         with st.container(border=True):
             st.subheader("Entrar no Sistema")
-            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 123456")
+            login_input = st.text_input("Nº de Polícia ou Login Cadastrado", placeholder="Ex: 1351162")
             senha_input = st.text_input("Senha", type="password")
             st.caption(f"💡 *Primeiro acesso? Utilize seu Nº de Polícia e a senha padrão `{SENHA_PADRAO_INICIAL}`.*")
 
@@ -545,7 +550,11 @@ else:
                     with st.form("form_criar_aula", clear_on_submit=True):
                         c1, c2 = st.columns(2)
                         data_aula = c1.date_input("Data do Treino", value=date.today())
-                        horario_aula = c2.selectbox("Horário", ["07h00 às 08h15 (Sem TFM)", "18h30 às 19h45"])
+                        horario_aula = c2.selectbox("Horário Padrão", HORARIOS_PADRAO, index=0)
+                        horario_custom = st.text_input(
+                            "Se escolheu 'Outro horário...', digite aqui:",
+                            placeholder="Ex: 12h00 às 13h15 ou 19h30 às 20h45"
+                        )
 
                         c3, c4 = st.columns(2)
                         local_aula = c3.text_input("Local", value="6º Andar - QCG")
@@ -554,10 +563,16 @@ else:
                         tema_aula = st.text_input("Tema / Técnicas Previstas", placeholder="Ex: Passagem de guarda emborcando e estabilização")
 
                         if st.form_submit_button("Publicar Aula Aberta", type="primary", use_container_width=True):
-                            if tema_aula.strip():
+                            horario_final = horario_custom.strip() if horario_aula == "Outro horário..." else horario_aula
+
+                            if horario_aula == "Outro horário..." and not horario_final:
+                                st.error("Digite o horário personalizado da instrução.")
+                            elif not tema_aula.strip():
+                                st.error("Informe o tema da instrução.")
+                            else:
                                 supabase.table("aulas").insert({
                                     "data_aula": str(data_aula),
-                                    "horario": horario_aula,
+                                    "horario": horario_final,
                                     "local": local_aula,
                                     "instrutor": instrutor_aula,
                                     "tema": tema_aula.strip(),
@@ -565,8 +580,6 @@ else:
                                 }).execute()
                                 st.success("Aula publicada para check-in!")
                                 st.rerun()
-                            else:
-                                st.error("Informe o tema da instrução.")
 
             with col_exp2:
                 with st.expander("⏪ Lançar Aula Retroativa (Histórico Anterior)", expanded=False):
@@ -574,7 +587,12 @@ else:
                         st.caption("Registre instruções já realizadas em datas anteriores com chamada fechada.")
                         r1, r2 = st.columns(2)
                         data_retro = r1.date_input("Data da Aula Realizada", max_value=date.today())
-                        horario_retro = r2.selectbox("Horário Realizado", ["07h00 às 08h15 (Sem TFM)", "18h30 às 19h45"], key="hor_retro")
+                        horario_retro = r2.selectbox("Horário Realizado", HORARIOS_PADRAO, index=0, key="hor_retro")
+                        horario_retro_custom = st.text_input(
+                            "Se escolheu 'Outro horário...', digite aqui:",
+                            placeholder="Ex: 12h00 às 13h15",
+                            key="hor_retro_custom"
+                        )
 
                         r3, r4 = st.columns(2)
                         local_retro = r3.text_input("Local", value="6º Andar - QCG", key="loc_retro")
@@ -602,14 +620,18 @@ else:
                         )
 
                         if st.form_submit_button("💾 Gravar Aula Retroativa e Homologar", type="primary", use_container_width=True):
-                            if not tema_retro.strip():
+                            horario_retro_final = horario_retro_custom.strip() if horario_retro == "Outro horário..." else horario_retro
+
+                            if horario_retro == "Outro horário..." and not horario_retro_final:
+                                st.error("Digite o horário personalizado da aula realizada.")
+                            elif not tema_retro.strip():
                                 st.error("Preencha o tema ministrado.")
                             elif not presentes_ids:
                                 st.error("Selecione pelo menos um militar presente.")
                             else:
                                 res_insert = supabase.table("aulas").insert({
                                     "data_aula": str(data_retro),
-                                    "horario": horario_retro,
+                                    "horario": horario_retro_final,
                                     "local": local_retro,
                                     "instrutor": inst_retro,
                                     "tema": tema_retro.strip(),
