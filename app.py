@@ -713,7 +713,6 @@ else:
 
                     if eh_gestor:
                         with st.expander(f"📝 Homologar / Editar Chamada - Aula #{aula_id} ({pd.to_datetime(aula['data_aula']).strftime('%d/%m/%Y')})"):
-                            # --- NOVO BLOCO: INCLUIR MILITAR MANUALMENTE NA CHAMADA ---
                             disponiveis_add = {
                                 m["id"]: f"{m['posto_graduacao']} {m['nome_completo']} ({m['faixa']})"
                                 for m in membros_lista
@@ -748,7 +747,6 @@ else:
                                         st.warning("Selecione ao menos um militar.")
                                 st.divider()
 
-                            # --- LISTA ATUAL DE CHAMADA / HOMOLOGAÇÃO ---
                             if checkins_aula:
                                 st.caption("Marque os militares que efetivamente compareceram:")
                                 marcados = {}
@@ -849,11 +847,18 @@ else:
         df_todos = pd.concat([df_alunos, df_instrutores]).sort_values(by="nome_completo") if (not df_alunos.empty or not df_instrutores.empty) else pd.DataFrame()
 
         if not df_todos.empty:
-            nomes_lista = df_todos["nome_completo"].tolist()
-            idx_padrao = nomes_lista.index(u["nome_completo"]) if u["nome_completo"] in nomes_lista else 0
-            selecionado = st.selectbox("Selecione o Militar:", nomes_lista, index=idx_padrao)
-
-            dados_m = df_todos[df_todos["nome_completo"] == selecionado].iloc[0]
+            if u["perfil"] in ["Administrador", "Instrutor"]:
+                nomes_lista = df_todos["nome_completo"].tolist()
+                idx_padrao = nomes_lista.index(u["nome_completo"]) if u["nome_completo"] in nomes_lista else 0
+                selecionado = st.selectbox("Selecione o Militar:", nomes_lista, index=idx_padrao)
+                dados_m = df_todos[df_todos["nome_completo"] == selecionado].iloc[0]
+            else:
+                df_proprio = df_todos[df_todos["id"] == u["id"]]
+                if not df_proprio.empty:
+                    dados_m = df_proprio.iloc[0]
+                else:
+                    st.warning("Seus dados de desempenho ainda não estão disponíveis.")
+                    st.stop()
 
             c1, c2, c3, c4 = st.columns(4)
             c1.metric("Graduação Atual", f"{dados_m['faixa']} ({dados_m['grau']}º grau)")
