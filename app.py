@@ -513,7 +513,6 @@ else:
         eh_gestor = u["perfil"] in ["Administrador", "Instrutor"]
 
         if eh_gestor:
-            # Lista de instrutores habilitados (priorizando perfil Instrutor no topo da lista)
             lista_instrutores_aptos = [
                 f"{m['posto_graduacao']} {m['nome_completo']}"
                 for m in sorted(
@@ -714,6 +713,42 @@ else:
 
                     if eh_gestor:
                         with st.expander(f"📝 Homologar / Editar Chamada - Aula #{aula_id} ({pd.to_datetime(aula['data_aula']).strftime('%d/%m/%Y')})"):
+                            # --- NOVO BLOCO: INCLUIR MILITAR MANUALMENTE NA CHAMADA ---
+                            disponiveis_add = {
+                                m["id"]: f"{m['posto_graduacao']} {m['nome_completo']} ({m['faixa']})"
+                                for m in membros_lista
+                                if m.get("ativo", True) and m["id"] not in ids_confirmados
+                            }
+                            if disponiveis_add:
+                                st.markdown("**➕ Incluir militar manualmente nesta chamada (novatos / sem check-in):**")
+                                c_add1, c_add2 = st.columns([3, 1.2])
+                                novos_ids = c_add1.multiselect(
+                                    "Selecione quem deseja adicionar:",
+                                    options=list(disponiveis_add.keys()),
+                                    format_func=lambda x: disponiveis_add[x],
+                                    key=f"add_sel_{aula_id}",
+                                    label_visibility="collapsed",
+                                    placeholder="Selecione um ou mais militares..."
+                                )
+                                if c_add2.button("➕ Adicionar e Homologar", key=f"btn_add_{aula_id}", use_container_width=True):
+                                    if novos_ids:
+                                        registros_novos = [
+                                            {
+                                                "aula_id": aula_id,
+                                                "membro_id": mid,
+                                                "checkin_confirmado": True,
+                                                "presenca_homologada": True
+                                            }
+                                            for mid in novos_ids
+                                        ]
+                                        supabase.table("presencas").insert(registros_novos).execute()
+                                        st.success(f"{len(novos_ids)} militar(es) incluído(s) e homologado(s)!")
+                                        st.rerun()
+                                    else:
+                                        st.warning("Selecione ao menos um militar.")
+                                st.divider()
+
+                            # --- LISTA ATUAL DE CHAMADA / HOMOLOGAÇÃO ---
                             if checkins_aula:
                                 st.caption("Marque os militares que efetivamente compareceram:")
                                 marcados = {}
